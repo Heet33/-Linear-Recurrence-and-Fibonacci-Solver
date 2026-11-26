@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Linear Recurrence and Fibonacci Solver</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;700&family=Work+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f8;--card:#fff;--ink:#14213d;--mut:#5b6b84;--ln:#cfd9e6;--ac:#0a7e8c;--ac2:#b3205f;--ac3:#6b5b00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1726;--card:#17223a;--ink:#e6edf8;--mut:#93a3bd;--ln:#2a3a5a;--ac:#4cc3d1;--ac2:#ff7fae;--ac3:#e0c24a;color-scheme:dark}}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font:700 clamp(28px,5vw,44px)/1.1 Spectral,Georgia,serif;margin:12px 0 6px}
+h2{font:700 22px Spectral,Georgia,serif;margin:0 0 10px}
+p.lead{color:var(--mut);max-width:70ch;margin:0 0 18px}
+section{background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:18px;margin:16px 0}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+input,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:8px 10px;width:100%}
+button{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600;cursor:pointer;width:auto}
+:root:not([data-theme="light"]) button{color:#06202a}
+button.sec{background:transparent;color:var(--ink);border-color:var(--ln)}
+:focus-visible{outline:3px solid var(--ac2);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+pre,.box{background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:10px;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:8px 0;white-space:pre-wrap;word-break:break-all}
+.big{font:700 20px Spectral,Georgia,serif;color:var(--ac)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--ln);padding:5px 8px;text-align:left;white-space:nowrap}
+.err{color:var(--ac2);font-weight:600}.mut{color:var(--mut);font-size:14px}
+canvas{width:100%;height:auto;display:block}
+</style></head><body><main>
+<h1>Linear Recurrence and Fibonacci Solver</h1>
+<p class="lead">Enter a recurrence a(n) = c₁·a(n−1) + … + c<sub>k</sub>·a(n−k) and its first terms. The solver builds the companion matrix, computes any term by fast matrix exponentiation, finds the eigenvalues and derives a closed-form formula.</p>
+
+<section><h2>1. Recurrence</h2>
+<div class="grid">
+<div><label for="pre">Preset</label><select id="pre"><option value="fib">Fibonacci</option><option value="trib">Tribonacci</option><option value="tet">Tetranacci</option><option value="pell">Pell</option><option value="jac">Jacobsthal</option><option value="cus">Custom</option></select></div>
+<div><label for="co">Coefficients c₁, c₂, … (integers)</label><input id="co" value="1,1"></div>
+<div><label for="ini">First terms a(0), a(1), …</label><input id="ini" value="0,1"></div>
+<div><label for="n">Term n (0 to 1,000,000)</label><input id="n" type="number" min="0" max="1000000" value="100"></div>
+</div>
+<div class="row"><button id="go">Solve</button><button class="sec" id="rnd">Try n = 1,000,000</button><span id="msg" class="err"></span></div></section>
+
+<section><h2>2. Companion matrix and term n</h2><div id="mat"></div></section>
+<section><h2>3. Eigenvalues and closed form</h2><div id="eig"></div></section>
+<section><h2>4. Growth rate</h2><div id="gro"></div></section>
+
+<section><h2>5. Benchmark: loop vs dynamic programming vs matrix power</h2>
+<p class="mut">Loop keeps only the last k terms (O(n) time, O(1) memory). Dynamic programming stores the whole table (O(n) time, O(n) memory). Matrix power uses divide-and-conquer squaring (O(k³ log n)).</p>
+<div class="row"><div style="min-width:240px"><label for="bm">Arithmetic</label><select id="bm"><option value="mod">Modulo 1,000,000,007 (n up to 10⁶)</option><option value="ex">Exact big integers (n up to 20,000)</option></select></div><button id="run">Run benchmark</button><span id="bs" class="mut"></span></div>
+<canvas id="cv" width="900" height="420"></canvas><div class="tw" id="bt"></div></section>
+
+<section><h2>6. Database</h2><p class="mut">Tables are saved in this browser (recurrences, computed_terms, benchmarks).</p>
+<div class="row"><button class="sec" id="clr">Clear database</button></div><div class="tw" id="db"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const PRE={fib:["1,1","0,1"],trib:["1,1,1","0,0,1"],tet:["1,1,1,1","0,0,0,1"],pell:["2,1","0,1"],jac:["1,2","0,1"]};
+const MOD=1000000007n;
+/* ---------- database ---------- */
+let DB={recurrences:[],computed_terms:[],benchmarks:[]};
+try{const s=JSON.parse(localStorage.getItem("lrs_db"));if(s&&s.recurrences)DB=s}catch(e){}
+function save(){try{localStorage.setItem("lrs_db",JSON.stringify(DB))}catch(e){}}
+function recId(co,ini){const k=co.join(",")+"|"+ini.join(",");let r=DB.recurrences.find(x=>x.key===k);if(!r){r={id:DB.recurrences.length+1,key:k,coefficients:co.join(","),initial:ini.join(","),order:co.length,created:new Date().toLocaleString()};DB.recurrences.push(r);}return r.id}
+function showDB(){const t=(name,rows,cols)=>`<h3 style="margin:14px 0 4px;font-size:16px">${name} (${rows.length})</h3><table><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr>${rows.slice(-6).reverse().map(r=>`<tr>${cols.map(c=>`<td>${String(r[c]).slice(0,40)}</td>`).join("")}</tr>`).join("")}</table>`;
+$("db").innerHTML=t("recurrences",DB.recurrences,["id","coefficients","initial","order","created"])+t("computed_terms",DB.computed_terms,["id","recurrence_id","n","digits","value","ms"])+t("benchmarks",DB.benchmarks,["id","recurrence_id","mode","n","loop_ms","dp_ms","matrix_ms"])}
+/* ---------- from-scratch linear algebra ---------- */
+function companion(co){const k=co.length;return Array.from({length:k},(_,i)=>Array.from({length:k},(_,j)=>i===0?co[j]:(j===i-1?1n:0n)))}
+function mul(A,B,m){const n=A.length,C=[];for(let i=0;i<n;i++){C.push([]);for(let j=0;j<n;j++){let s=0n;for(let t=0;t<n;t++)s+=A[i][t]*B[t][j];C[i].push(m?((s%m)+m)%m:s)}}return C}
+function ident(k){return Array.from({length:k},(_,i)=>Array.from({length:k},(_,j)=>i===j?1n:0n))}
+let MULTS=0;
+function mpow(M,e,m){ // divide and conquer: M^e = (M^(e/2))^2 * M^(e mod 2)
+ if(e===0)return ident(M.length);const h=mpow(M,e>>1,m);let r=mul(h,h,m);MULTS++;if(e&1){r=mul(r,M,m);MULTS++}return r}
+function termMatrix(co,ini,n,m){const k=co.length,M=companion(co),v0=ini.slice().reverse();const P=mpow(M,n,m);let s=0n;for(let j=0;j<k;j++)s+=P[k-1][j]*v0[j];return m?((s%m)+m)%m:s}
+function termLoop(co,ini,n,m){const k=co.length;if(n<k)return ini[n];let w=ini.slice().reverse();for(let i=k;i<=n;i++){let s=0n;for(let j=0;j<k;j++)s+=co[j]*w[j];if(m)s=((s%m)+m)%m;w.unshift(s);w.pop()}return w[0]}
+function termDP(co,ini,n,m){const k=co.length;const a=ini.slice();for(let i=k;i<=n;i++){let s=0n;for(let j=0;j<k;j++)s+=co[j]*a[i-1-j];if(m)s=((s%m)+m)%m;a.push(s)}return a[n]}
+/* complex numbers */
+const C=(re,im=0)=>({re,im}),add=(a,b)=>C(a.re+b.re,a.im+b.im),sub=(a,b)=>C(a.re-b.re,a.im-b.im),cm=(a,b)=>C(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re),
+cd=(a,b)=>{const d=b.re*b.re+b.im*b.im;return C((a.re*b.re+a.im*b.im)/d,(a.im*b.re-a.re*b.im)/d)},ab=a=>Math.hypot(a.re,a.im);
+function cpow(a,n){let r=C(1);for(let i=0;i<n;i++)r=cm(r,a);return r}
+function roots(co){ // Durand-Kerner on x^k - c1 x^(k-1) - ... - ck
+ const k=co.length,p=[1,...co.map(c=>-Number(c))];let z=Array.from({length:k},(_,j)=>cpow(C(0.4,0.9),j));
+ const ev=x=>{let r=C(0);for(const c of p)r=add(cm(r,x),C(c));return r};
+ for(let it=0;it<2000;it++){let ch=0;for(let i=0;i<k;i++){let d=C(1);for(let j=0;j<k;j++)if(j!==i)d=cm(d,sub(z[i],z[j]));const dz=cd(ev(z[i]),d);z[i]=sub(z[i],dz);ch+=ab(dz)}if(ch<1e-14)break}
+ z=z.map(x=>Math.abs(x.im)<1e-8?C(x.re,0):x);return z.sort((a,b)=>ab(b)-ab(a)||b.im-a.im)}
+function solveC(A,b){const n=b.length;A=A.map((r,i)=>[...r,b[i]]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(ab(A[r][c])>ab(A[p][c]))p=r;if(ab(A[p][c])<1e-9)return null;[A[c],A[p]]=[A[p],A[c]];for(let r=0;r<n;r++)if(r!==c){const f=cd(A[r][c],A[c][c]);for(let j=c;j<=n;j++)A[r][j]=sub(A[r][j],cm(f,A[c][j]))}}return A.map((r,i)=>cd(r[n],r[i]))}
+const f=x=>Math.abs(x)<1e-9?"0":String(+x.toPrecision(7)).replace("-","−");
+const fc=z=>Math.abs(z.im)<1e-9?f(z.re):`${f(z.re)} ${z.im<0?"−":"+"} ${f(Math.abs(z.im))}i`;
+const fp=z=>Math.abs(z.im)<1e-9?f(z.re):`(${fc(z)})`;
+/* ---------- solve ---------- */
+function parse(){const co=$("co").value.split(/[,\s]+/).filter(Boolean).map(BigInt),ini=$("ini").value.split(/[,\s]+/).filter(Boolean).map(BigInt);
+ if(!co.length||co.length>8)throw"Use 1 to 8 coefficients.";if(ini.length!==co.length)throw`Enter exactly ${co.length} first terms (one per coefficient).`;
+ if(co[co.length-1]===0n)throw"The last coefficient must be non-zero so the order is really k.";
+ const n=Math.floor(Number($("n").value));if(!(n>=0&&n<=1000000))throw"n must be between 0 and 1,000,000.";return{co,ini,n}}
+function solve(){$("msg").textContent="";let P;try{P=parse()}catch(e){$("msg").textContent=typeof e==="string"?e:"Coefficients and terms must be integers separated by commas.";return}
+ const{co,ini,n}=P,k=co.length,rid=recId(co,ini);
+ const M=companion(co);MULTS=0;const t0=performance.now();const val=termMatrix(co,ini,n,null);const ms=performance.now()-t0;
+ const s=val.toString(),neg=s[0]==="-",ds=neg?s.slice(1):s,digits=ds.length;
+ const shown=digits>70?(neg?"−":"")+ds.slice(0,30)+" … "+ds.slice(-30):s;
+ $("mat").innerHTML=`<p>State vector v(m) = (a(m+${k-1}), …, a(m)). Then v(m+1) = M·v(m), so <b>a(${n}) = last entry of Mⁿ·v(0)</b>, where v(0) = (${ini.slice().reverse().join(", ")}).</p><pre>M = ${M.map(r=>"["+r.join("  ")+"]").join("\n    ")}</pre>
+ <p>a(${n}) =</p><div class="box big">${shown}</div><p class="mut">${digits.toLocaleString()} digits · ${MULTS} matrix multiplications (instead of ${n.toLocaleString()} additions) · ${ms.toFixed(2)} ms</p>`;
+ DB.computed_terms.push({id:DB.computed_terms.length+1,recurrence_id:rid,n,digits,value:digits>40?ds.slice(0,20)+"…":s,ms:+ms.toFixed(3)});save();showDB();
+ /* eigen */
+ const lam=roots(co);let poly="x"+(k>1?"<sup>"+k+"</sup>":"");co.forEach((c,i)=>{const p=k-1-i;poly+=` ${c>=0n?"−":"+"} ${(c<0n?-c:c)===1n&&p>0?"":(c<0n?-c:c)}${p>0?"x"+(p>1?"<sup>"+p+"</sup>":""):""}`});
+ const distinct=lam.every((a,i)=>lam.every((b,j)=>i===j||ab(sub(a,b))>1e-5));
+ let h=`<p>Characteristic polynomial (det(M − xI)): <b>${poly} = 0</b></p><p>Eigenvalues:</p><pre>${lam.map((l,i)=>`λ${i+1} = ${fc(l)}    |λ| = ${f(ab(l))}`).join("\n")}</pre>`;
+ let cf=null;if(distinct){const V=lam.map((l,i)=>lam.map(m=>cpow(m,i)));cf=solveC(V,ini.map(x=>C(Number(x))))}
+ if(distinct){h+=`<p>Eigenvectors of the companion matrix are (λ^${k-1}, …, λ, 1)ᵀ, so M = S·D·S⁻¹ with D = diag(λ₁ … λ${k}) and S built from these columns. Hence Mⁿ = S·Dⁿ·S⁻¹.</p><pre>S = ${lam[0]?Array.from({length:k},(_,r)=>"["+lam.map(l=>fc(cpow(l,k-1-r))).join("   ")+"]").join("\n    "):""}</pre>`}
+ const isFib=co.join()=="1,1"&&ini.join()=="0,1";
+ if(isFib)h+=`<p><b>Binet formula (derived from the eigenvalues):</b> roots of x² − x − 1 = 0 are φ = (1+√5)/2 and ψ = (1−√5)/2. Solving F(0)=0, F(1)=1 gives A = 1/√5, B = −1/√5, so</p><div class="box big">F(n) = (φⁿ − ψⁿ) / √5</div><p class="mut">φ ≈ 1.6180340, ψ ≈ −0.6180340. Since |ψ| &lt; 1, F(n) is the nearest integer to φⁿ/√5.</p>`;
+ if(cf){h+=`<p>Closed form from solving Σ cⱼ·λⱼⁱ = a(i) for i = 0…${k-1}:</p><div class="box">a(n) = ${cf.map((c,i)=>`${fp(c)}·(${fc(lam[i])})ⁿ`).join("  +  ")}</div>`;
+  let ok=true;for(let i=0;i<20;i++){let z=C(0);cf.forEach((c,j)=>z=add(z,cm(c,cpow(lam[j],i))));if(Math.round(z.re)!==Number(termLoop(co,ini,i,null)))ok=false}
+  h+=`<p class="mut">${ok?"Checked: formula matches the exact recurrence for n = 0…19.":"Numerical check failed for some small n."}</p>`}
+ else if(!distinct)h+=`<p class="err">Repeated eigenvalue: the matrix is not diagonalisable, so the closed form needs terms like n·λⁿ. Matrix exponentiation still gives exact terms.</p>`;
+ else h+=`<p class="err">The initial terms make the closed-form system singular.</p>`;
+ $("eig").innerHTML=h;
+ /* growth */
+ const rho=ab(lam[0]);let g=`<p>Dominant eigenvalue: <b>|λ₁| = ${f(rho)}</b> (λ₁ = ${fc(lam[0])}).</p>`;
+ if(rho>1+1e-9)g+=`<p>The sequence grows like ρⁿ with ρ ≈ ${f(rho)}: the ratio a(n+1)/a(n) tends to ρ, and each extra term adds about log₁₀ρ ≈ <b>${f(Math.log10(rho))}</b> digits.</p>`;
+ else if(rho<1-1e-9)g+=`<p>All |λ| &lt; 1, so the sequence decays to 0 geometrically.</p>`;else g+=`<p>Dominant |λ| = 1: the sequence stays bounded or grows only polynomially.</p>`;
+ if(cf&&Math.abs(lam[0].im)<1e-9&&ab(cf[0])>1e-9&&rho>1){const pred=Math.floor(n*Math.log10(rho)+Math.log10(ab(cf[0])))+1;g+=`<p>Predicted digits of a(${n}) ≈ n·log₁₀ρ + log₁₀|c₁| = <b>${pred.toLocaleString()}</b>; actual: <b>${digits.toLocaleString()}</b>.</p>`}
+ if(lam.length>1&&Math.abs(ab(lam[1])-rho)<1e-6&&ab(sub(lam[0],lam[1]))>1e-6)g+=`<p class="mut">A tie in modulus means the terms oscillate in sign or phase instead of growing smoothly.</p>`;
+ $("gro").innerHTML=g;window._cur={co,ini,rid}}
+/* ---------- benchmark ---------- */
+function clamp(v){return Math.max(v,0.0005)}
+async function bench(){if(!window._cur)solve();if(!window._cur)return;const{co,ini,rid}=window._cur;const ex=$("bm").value==="ex",m=ex?null:MOD;
+ const ns=ex?[500,1000,2500,5000,10000,20000]:[1000,10000,100000,300000,1000000];const rows=[];$("run").disabled=true;
+ for(const n of ns){$("bs").textContent=`Running n = ${n.toLocaleString()}…`;await new Promise(r=>setTimeout(r,20));
+  let t=performance.now();const a=termLoop(co,ini,n,m);const tl=performance.now()-t;
+  t=performance.now();const b=termDP(co,ini,n,m);const td=performance.now()-t;
+  const reps=ex?3:50;t=performance.now();let c;for(let i=0;i<reps;i++)c=termMatrix(co,ini,n,m);const tm=(performance.now()-t)/reps;
+  rows.push({n,tl,td,tm,ok:a===b&&b===c});DB.benchmarks.push({id:DB.benchmarks.length+1,recurrence_id:rid,mode:ex?"exact":"mod p",n,loop_ms:+tl.toFixed(3),dp_ms:+td.toFixed(3),matrix_ms:+tm.toFixed(4)})}
+ save();showDB();$("run").disabled=false;$("bs").textContent="Done.";
+ $("bt").innerHTML=`<table><tr><th>n</th><th>Loop (ms)</th><th>DP table (ms)</th><th>Matrix power (ms)</th><th>All equal</th></tr>${rows.map(r=>`<tr><td>${r.n.toLocaleString()}</td><td>${r.tl.toFixed(2)}</td><td>${r.td.toFixed(2)}</td><td>${r.tm.toFixed(4)}</td><td>${r.ok?"yes":"NO"}</td></tr>`).join("")}</table>`;plot(rows)}
+function plot(rows){const cv=$("cv"),g=cv.getContext("2d"),W=cv.width,H=cv.height,st=getComputedStyle(document.documentElement),ink=st.getPropertyValue("--ink"),ln=st.getPropertyValue("--ln");
+ g.clearRect(0,0,W,H);g.font="14px sans-serif";const L=70,R=20,T=30,B=50;
+ const ser=[["Loop","tl",st.getPropertyValue("--ac2")],["DP table","td",st.getPropertyValue("--ac3")],["Matrix power","tm",st.getPropertyValue("--ac")]];
+ const xs=rows.map(r=>Math.log10(r.n)),ys=rows.flatMap(r=>ser.map(s=>Math.log10(clamp(r[s[1]]))));
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.floor(Math.min(...ys)),y1=Math.ceil(Math.max(...ys));
+ const X=v=>L+(v-x0)/(x1-x0||1)*(W-L-R),Y=v=>H-B-(v-y0)/(y1-y0||1)*(H-T-B);
+ g.strokeStyle=ln;g.fillStyle=ink;g.textAlign="right";for(let y=y0;y<=y1;y++){g.beginPath();g.moveTo(L,Y(y));g.lineTo(W-R,Y(y));g.stroke();g.fillText("10^"+y,L-6,Y(y)+4)}
+ g.textAlign="center";rows.forEach(r=>g.fillText(r.n>=1000?(r.n/1000)+"k":r.n,X(Math.log10(r.n)),H-B+20));
+ g.fillText("n (log scale)",W/2,H-8);g.save();g.translate(14,H/2);g.rotate(-Math.PI/2);g.fillText("time in ms (log scale)",0,0);g.restore();
+ ser.forEach(([nm,key,col],i)=>{g.strokeStyle=col;g.fillStyle=col;g.lineWidth=3;g.beginPath();rows.forEach((r,j)=>{const x=X(Math.log10(r.n)),y=Y(Math.log10(clamp(r[key])));j?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();rows.forEach(r=>{g.beginPath();g.arc(X(Math.log10(r.n)),Y(Math.log10(clamp(r[key]))),4,0,7);g.fill()});g.fillRect(L+10+i*130,8,14,10);g.fillStyle=ink;g.textAlign="left";g.fillText(nm,L+28+i*130,18)});}
+/* ---------- wiring ---------- */
+$("pre").onchange=()=>{const p=PRE[$("pre").value];if(p){$("co").value=p[0];$("ini").value=p[1]}};
+["co","ini"].forEach(i=>$(i).oninput=()=>$("pre").value="cus");
+$("go").onclick=solve;$("rnd").onclick=()=>{$("n").value=1000000;solve()};$("run").onclick=bench;
+$("clr").onclick=()=>{DB={recurrences:[],computed_terms:[],benchmarks:[]};save();showDB()};
+solve();showDB();
+</script></body></html>
