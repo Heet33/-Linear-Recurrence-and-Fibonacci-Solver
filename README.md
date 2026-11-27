@@ -1,5 +1,6 @@
 # Linear Recurrence and Fibonacci Solver
 
+Link preview: https://linear-recurrence-and-fibonacci-solver.streamlit.app/
 A Python 3 application that solves Fibonacci, Tribonacci, and user-defined linear recurrences using a from-scratch matrix engine. It derives characteristic polynomials, estimates eigenvalues, builds closed-form expressions for recurrences with distinct roots, benchmarks three algorithms, plots results, and stores recurrences, computed terms, and benchmarks in SQLite.
 
 ## Features
@@ -97,12 +98,3 @@ The app stores:
 5. Closed-form output is supported when the characteristic polynomial has distinct roots. Repeated/defective roots require generalized terms such as `n*r^n` and are identified rather than incorrectly reported as a simple-root formula.
 6. Eigenanalysis is intended for small recurrence orders (up to 6). Numerical roots are approximations; nearly repeated roots may need higher precision.
 7. The "Where is Linear Algebra used here and why does it work?" phase note is included in the final report.
-
-## Suggested Git workflow
-Each member should commit their work regularly:
-```bash
-git add .
-git commit -m "Implement matrix operations"
-git push
-```
-Suggested branches: `feature/math-engine`, `feature/database`, `feature/ui`, `feature/tests-docs`.
