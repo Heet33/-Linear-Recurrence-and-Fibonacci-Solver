@@ -48,10 +48,7 @@ if valid:
             if len(str(value))<500: st.code(str(value))
             else: st.info("The exact integer is stored in SQLite as text. It is hidden here because it is very large.")
             st.success("Saved computed term to SQLite.")
-        '''
-        st.write("Companion matrix")
-        st.write(companion_matrix(coeff))
-        '''
+        
         st.subheader("Companion Matrix")
         matrix = companion_matrix(coeff)
         matrix_rows = [
